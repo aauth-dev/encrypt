@@ -1,7 +1,8 @@
 // AAuth requires every party to verify RS256 and ML-DSA-65 (RFC 9964, kty
 // AKP). Here the person server signs with ML-DSA-65 and the agent's cnf key
 // is RS256 with a 2048-bit key: sendMessage end to end (the presented person
-// token, the chain, the chained person token), the 2048-bit floor on RSA
+// token, the chain, the chained person token) and again with an ML-DSA-65
+// (AKP) cnf key (@aauth/resource 3.2.0), the 2048-bit floor on RSA
 // request signatures (@hellocoop/httpsig, RFC 7518 §3.3), and a revocation
 // the PS signs with its ML-DSA-65 key (jwks_uri scheme). ML-DSA needs the
 // webcrypto_modern_algorithms compatibility flag (wrangler.jsonc).
@@ -42,6 +43,17 @@ describe('an ML-DSA-65 person server and an RS256 agent key', () => {
     expect(ps.personTokenRequests).toBe(1)
     expect(secret.received).toHaveLength(1)
     expect(secret.received[0]).toMatchObject({ from: FROM, to: BOB, agent_id: 'aauth:send@encrypt.aauth.dev' })
+  })
+
+  it('sendMessage with an ML-DSA-65 (AKP) cnf.jwk: the requests are ML-DSA-65 too', async () => {
+    const pq = await new Agent(ps, ALICE, RESOURCE, 'ML-DSA-65').init()
+    const cnf = (decodeJwt(await ps.personToken(ALICE, pq.key)).cnf as { jwk: JsonWebKey & { pub?: string } }).jwk
+    expect(cnf).toMatchObject({ kty: 'AKP', alg: 'ML-DSA-65', pub: expect.any(String) })
+
+    const { status, body } = await pq.json('POST', '/send', { body: { resource: SECRET, from: FROM, to: BOB, text: 'post-quantum cnf' } })
+    expect(status).toBe(200)
+    expect(body).toMatchObject({ resource: SECRET })
+    expect(secret.received.at(-1)).toMatchObject({ from: FROM, to: BOB })
   })
 
   it('refuses an RS256 request signature made with a 1024-bit key', async () => {
