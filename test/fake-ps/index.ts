@@ -35,14 +35,39 @@ export interface TestKey {
   publicJwk: JsonWebKey & { kid: string }
 }
 
-export async function generateEd25519(): Promise<TestKey> {
-  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair
-  const privateJwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey & { d?: string; key_ops?: string[]; ext?: boolean }
-  privateJwk.alg = 'Ed25519'
-  const { d: _d, key_ops: _ko, ext: _ext, ...pub } = privateJwk
-  const publicJwk = { ...pub, key_ops: ['verify'], alg: 'Ed25519' }
+/**
+ * The algorithms the fakes sign with. AAuth requires RS256 and ML-DSA-65:
+ * ML-DSA-65 (RFC 9964, kty AKP) for server keys, RS256 with a 2048-bit key
+ * for the agent's cnf key. Ed25519 is what the deployed servers sign with
+ * today.
+ */
+export type TestAlg = 'Ed25519' | 'ML-DSA-65' | 'RS256'
+
+const GENERATE: Record<TestAlg, (modulusLength: number) => AlgorithmIdentifier | RsaHashedKeyGenParams> = {
+  Ed25519: () => ({ name: 'Ed25519' }),
+  'ML-DSA-65': () => ({ name: 'ML-DSA-65' }),
+  RS256: (modulusLength) => ({ name: 'RSASSA-PKCS1-v1_5', modulusLength, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }),
+}
+/** dropped from the public JWK: the private members of OKP, RSA and AKP keys, and the export flags */
+const NOT_PUBLIC = new Set(['d', 'p', 'q', 'dp', 'dq', 'qi', 'priv', 'key_ops', 'ext'])
+
+export async function generateKey(alg: TestAlg = 'Ed25519', modulusLength = 2048): Promise<TestKey> {
+  const pair = (await crypto.subtle.generateKey(GENERATE[alg](modulusLength), true, ['sign', 'verify'])) as CryptoKeyPair
+  const privateJwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey & { key_ops?: string[]; ext?: boolean }
+  privateJwk.alg = alg
+  const pub = Object.fromEntries(Object.entries(privateJwk).filter(([k]) => !NOT_PUBLIC.has(k)))
+  const publicJwk = { ...pub, key_ops: ['verify'], alg }
   const kid = await calculateThumbprint(publicJwk)
   return { privateKey: pair.privateKey, privateJwk, publicJwk: { ...publicJwk, kid } }
+}
+
+/**
+ * Import a public JWK for jose. workerd refuses the fully-specified "Ed25519"
+ * as an OKP key's alg, so it is dropped there; an AKP (ML-DSA) key must keep it.
+ */
+function importPublic(jwk: JsonWebKey & { alg?: string; kid?: string; key_ops?: string[] }, alg: string) {
+  const { alg: _a, kid: _k, key_ops: _o, ...rest } = jwk
+  return importJWK((jwk.kty === 'OKP' ? rest : { ...rest, alg: jwk.alg }) as never, alg)
 }
 
 export const now = () => Math.floor(Date.now() / 1000)
@@ -114,11 +139,14 @@ export class FakePS {
   /** when set, the upstream token's aud must equal this instead of the agent token's iss (to force invalid_upstream_token) */
   expectedIntermediary?: string
 
-  /** A second instance with another iss plays an issuer secret does not trust for email. */
-  constructor(readonly iss: string = PS) {}
+  /**
+   * A second instance with another iss plays an issuer secret does not trust for email.
+   * `alg` is what this PS signs its tokens and its own requests with.
+   */
+  constructor(readonly iss: string = PS, readonly alg: TestAlg = 'Ed25519') {}
 
   async init(): Promise<this> {
-    this.key = await generateEd25519()
+    this.key = await generateKey(this.alg)
     installMockFetch()
     routes.set(`${this.iss}/aauth/token/person`, (req) => this.personTokenEndpoint(req))
     routes.set(`${this.iss}/.well-known/aauth-person.json`, () =>
@@ -144,8 +172,7 @@ export class FakePS {
   }
 
   private async publicKey() {
-    const { alg: _a, kid: _k, key_ops: _o, ...jwk } = this.key.publicJwk as JsonWebKey & { alg?: string; kid?: string; key_ops?: string[] }
-    return importJWK(jwk as never, 'Ed25519')
+    return importPublic(this.key.publicJwk, this.alg)
   }
 
   /**
@@ -234,7 +261,7 @@ export class FakePS {
     const jti = b64url(crypto.getRandomValues(new Uint8Array(16)))
     this.issued.add(jti)
     return new SignJWT({ iat: t, exp: t + lifetime, jti, ...claims })
-      .setProtectedHeader({ alg: 'Ed25519', typ, kid: this.key.publicJwk.kid } as never)
+      .setProtectedHeader({ alg: this.alg, typ, kid: this.key.publicJwk.kid } as never)
       .sign(this.key.privateKey)
   }
 
@@ -481,10 +508,11 @@ export class Agent {
   key!: TestKey
   lastAuthToken?: string
 
-  constructor(readonly ps: FakePS, readonly person: Person, readonly resource = RESOURCE) {}
+  /** `alg` and `modulusLength` are the agent's signing (cnf) key. */
+  constructor(readonly ps: FakePS, readonly person: Person, readonly resource = RESOURCE, readonly alg: TestAlg = 'Ed25519', readonly modulusLength = 2048) {}
 
   async init(): Promise<this> {
-    this.key = await generateEd25519()
+    this.key = await generateKey(this.alg, this.modulusLength)
     return this
   }
 
