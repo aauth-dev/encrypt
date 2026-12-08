@@ -7,21 +7,28 @@
 // changed; the later increment 7 (@aauth/intermediary) makes it one module.
 //
 // Two keys, on purpose:
-//   SIGNING_KEY signs the agent token (and resource tokens). Its public half
-//               is in /.well-known/jwks.json, which /.well-known/aauth-agent.json
+//   SIGNING_KEY signs the agent token. Its public half is in
+//               /.well-known/jwks.json, which /.well-known/aauth-agent.json
 //               names as jwks_uri, so a PS can verify the agent token.
+//               When SIGNING_KEY_ML_DSA_65 is set, that key signs the agent
+//               token instead, and both are published. The agent token goes
+//               only to the PS that issued the caller's token, and the Hellō
+//               person servers verify ML-DSA-65.
 //   AGENT_KEY   signs the HTTP requests. Its public half is cnf.jwk in the
 //               agent token and, after the chain, in the person token the PS
-//               issues to encrypt for the messaging service.
+//               issues to encrypt for the messaging service. It stays Ed25519
+//               for now: as cnf, an ML-DSA-65 key makes about 12.9 KB of
+//               signature headers per request, and AAuth keeps cnf keys off
+//               ML-DSA-65 until infrastructure takes that.
 //
 // Hellō verifies (Wallet svr/src/aauth/verify.js): iss, sub, cnf.jwk,
 // dwk: 'aauth-agent.json', iat, exp; header typ 'aa-agent+jwt', alg
-// 'Ed25519' (fully specified, never EdDSA), kid matching a key at the
-// issuer's jwks_uri; sub is aauth:local@domain. The upstream token's aud must
-// equal this token's iss, so iss is exactly ORIGIN.
+// 'Ed25519' or 'ML-DSA-65' (fully specified, never EdDSA), kid matching a key
+// at the issuer's jwks_uri; sub is aauth:local@domain. The upstream token's
+// aud must equal this token's iss, so iss is exactly ORIGIN.
 import type { GetKeyMaterial } from '@aauth/agent'
 import { ACCEPT_SIGNATURE_ALGS } from './auth'
-import { getPublicJWK, importSigningKey, signJWT } from './crypto'
+import { agentTokenSigningKey, getPublicJWK, importSigningKey, signJWT } from './crypto'
 import type { Env } from './types'
 
 const LIFETIME_S = 3600
@@ -48,19 +55,22 @@ export async function agentPublicJwk(env: Env): Promise<JsonWebKey> {
 
 /**
  * encrypt's agent token, minted on demand and cached per isolate until five
- * minutes before it expires. Signed with SIGNING_KEY; cnf is AGENT_KEY.
+ * minutes before it expires. Signed with SIGNING_KEY_ML_DSA_65 when it is
+ * set, else SIGNING_KEY; cnf is AGENT_KEY.
  */
 export async function agentToken(env: Env): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
-  if (cached && cachedFor === env.ORIGIN && cached.exp - REFRESH_BEFORE_S > now) return cached.jwt
+  const signingKey = agentTokenSigningKey(env)
+  const cacheKey = `${env.ORIGIN} ${env.SIGNING_KEY_ML_DSA_65 ? 'ML-DSA-65' : 'Ed25519'}`
+  if (cached && cachedFor === cacheKey && cached.exp - REFRESH_BEFORE_S > now) return cached.jwt
   const [privateKey, signingPub, cnf] = await Promise.all([
-    importSigningKey(env.SIGNING_KEY),
-    getPublicJWK(env.SIGNING_KEY),
+    importSigningKey(signingKey),
+    getPublicJWK(signingKey),
     agentPublicJwk(env),
   ])
   const exp = now + LIFETIME_S
   const jwt = await signJWT(
-    { alg: 'Ed25519', typ: 'aa-agent+jwt', kid: signingPub.kid },
+    { alg: signingPub.alg, typ: 'aa-agent+jwt', kid: signingPub.kid },
     // jti is REQUIRED on an agent token: Hellō answers 401 without one since Wallet
     // 2026.9.24 (#4302), and looks it up in its revocation list. It is not a replay
     // nonce, so the cached token is presented for its whole lifetime.
@@ -68,7 +78,7 @@ export async function agentToken(env: Env): Promise<string> {
     privateKey,
   )
   cached = { jwt, exp }
-  cachedFor = env.ORIGIN
+  cachedFor = cacheKey
   return jwt
 }
 

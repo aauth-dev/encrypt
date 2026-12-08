@@ -35,6 +35,9 @@
   // Secrets (wrangler secret put):
   //   SIGNING_KEY — Ed25519 private JWK (npm run generate-key); signs this
   //                 service's agent token, published at /.well-known/jwks.json
+  //   SIGNING_KEY_ML_DSA_65 — optional ML-DSA-65 private JWK, kty AKP (npm run
+  //                 generate-ml-dsa-key); when set it signs the agent token
+  //                 instead of SIGNING_KEY, and both are published
   //   AGENT_KEY   — Ed25519 private JWK (npm run generate-key); signs the
   //                 requests this service makes as an intermediary; cnf.jwk in
   //                 the agent token and in the chained person token
