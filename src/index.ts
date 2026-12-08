@@ -5,7 +5,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { cachedDocument } from './cached-document'
 import { agentDocument } from './agent-identity'
-import { requireIdentity } from './auth'
+import { ACCEPT_SIGNATURE_ALGS, requireIdentity } from './auth'
 import { getPublicJWK } from './crypto'
 import { emit } from './events'
 import { openapi } from './openapi'
@@ -40,6 +40,7 @@ app.get('/.well-known/aauth-resource.json', (c) => {
     llms_txt: `${origin}/llms.txt`,
     // Where the person server that issued a token for this service revokes it (revocation.ts).
     revocation_endpoint: `${origin}/aauth/revoke`,
+    accept_signature_algs: ACCEPT_SIGNATURE_ALGS,
   })
 })
 // encrypt is an agent toward the messaging service (D26). A PS verifies the
