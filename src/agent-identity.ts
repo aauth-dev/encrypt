@@ -20,6 +20,7 @@
 // issuer's jwks_uri; sub is aauth:local@domain. The upstream token's aud must
 // equal this token's iss, so iss is exactly ORIGIN.
 import type { GetKeyMaterial } from '@aauth/agent'
+import { ACCEPT_SIGNATURE_ALGS } from './auth'
 import { getPublicJWK, importSigningKey, signJWT } from './crypto'
 import type { Env } from './types'
 
@@ -88,8 +89,8 @@ export function personKeyMaterial(env: Env, personToken: string): GetKeyMaterial
 }
 
 /** /.well-known/aauth-agent.json: what a PS reads to verify the agent token. */
-export function agentDocument(origin: string): { issuer: string; name: string; jwks_uri: string } {
-  return { issuer: origin, name: new URL(origin).host, jwks_uri: `${origin}/.well-known/jwks.json` }
+export function agentDocument(origin: string): { issuer: string; name: string; jwks_uri: string; accept_signature_algs: string[] } {
+  return { issuer: origin, name: new URL(origin).host, jwks_uri: `${origin}/.well-known/jwks.json`, accept_signature_algs: ACCEPT_SIGNATURE_ALGS }
 }
 
 /** Tests only: forget the cached token. */

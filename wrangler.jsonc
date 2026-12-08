@@ -7,8 +7,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "encrypt-aauth-dev",
   "main": "src/index.ts",
-  "compatibility_date": "2026-09-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // webcrypto_modern_algorithms turns on WebCrypto ML-DSA: tokens and HTTP
+  // signatures with ML-DSA-65 keys (RFC 9964, kty AKP) verify only with it.
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "webcrypto_modern_algorithms"],
   "workers_dev": false,
   "observability": { "enabled": true },
 
