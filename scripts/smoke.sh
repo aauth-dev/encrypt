@@ -17,6 +17,7 @@ AGENT=$(curl -sf "$BASE/.well-known/aauth-agent.json")
 check "aauth-agent.json issuer matches origin and names the jwks" "$(echo "$AGENT" | jq -e --arg b "$BASE" '.issuer == $b and .jwks_uri == ($b + "/.well-known/jwks.json") and (.name | length > 0)' >/dev/null 2>&1 && echo true || echo false)"
 JWKS=$(curl -sf "$BASE/.well-known/jwks.json")
 check "jwks key is Ed25519 with a kid, no private material" "$(echo "$JWKS" | jq -e '.keys[0].crv == "Ed25519" and .keys[0].alg == "Ed25519" and .keys[0].d == null and (.keys[0].kid | length > 0)' >/dev/null 2>&1 && echo true || echo false)"
+check "no jwks key carries private material (d, priv)" "$(echo "$JWKS" | jq -e 'all(.keys[]; .d == null and .priv == null)' >/dev/null 2>&1 && echo true || echo false)"
 SPEC=$(curl -sf "$BASE/openapi.json")
 check "openapi lists sendMessage: from, to, text required; resource optional (D27 6a)" "$(echo "$SPEC" | jq -e '.paths["/send"].post.operationId == "sendMessage" and (.paths["/send"].post.requestBody.content["application/json"].schema.required == ["from","to","text"])' >/dev/null 2>&1 && echo true || echo false)"
 check "openapi.json has Cache-Control max-age=300 and an ETag (12c)" "$(curl -s -D - -o /dev/null "$BASE/openapi.json" | tr -d '\r' | tr 'A-Z' 'a-z' | awk '/^cache-control: public, max-age=300$/{c=1} /^etag: "/{e=1} END{print (c&&e)?"true":"false"}')"

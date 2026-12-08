@@ -49,7 +49,10 @@ chain to a fake at a made-up host.
 
 Two keys, both Ed25519 private JWKs: `SIGNING_KEY` signs the agent token (published at
 `/.well-known/jwks.json`); `AGENT_KEY` signs the requests this service makes and is `cnf` in the
-agent token and in the chained person token. `src/agent-identity.ts` and `test/fake-ps/` are copies
+agent token and in the chained person token. With a third, `SIGNING_KEY_ML_DSA_65` (an ML-DSA-65
+private JWK, RFC 9964 `kty: "AKP"`), the agent token is signed with ML-DSA-65 and both keys are
+published at `/.well-known/jwks.json`. The Person Server that verifies the agent token has to accept
+ML-DSA-65 (the Hellō person servers do). `AGENT_KEY` stays Ed25519. `src/agent-identity.ts` and `test/fake-ps/` are copies
 of secret-agent-coop's; a shared `@aauth/intermediary` package is a later increment.
 
 ## Use it from an agent
@@ -66,6 +69,7 @@ and `readMessage {id}` at their read service (default decrypt.aauth.dev). The fu
 npm install
 npm run generate-key | npx wrangler secret put SIGNING_KEY
 npm run generate-key | npx wrangler secret put AGENT_KEY
+npm run --silent generate-ml-dsa-key | npx wrangler secret put SIGNING_KEY_ML_DSA_65   # optional, Node 24.7+
 npx wrangler kv namespace create my-encrypt-revocation   # its id is the REVOCATION binding in wrangler.jsonc
 npx wrangler deploy                              # set your own route / custom domain in wrangler.jsonc
 ```

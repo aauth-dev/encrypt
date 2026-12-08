@@ -136,6 +136,8 @@ export class FakePS {
   personTokenRequests = 0
   /** the last agent token an intermediary presented at the person_token_endpoint */
   lastAgentToken?: string
+  /** the cnf.jwk of that agent token: the key the intermediary signs its requests with */
+  lastAgentCnf?: JsonWebKey
   /** when set, the upstream token's aud must equal this instead of the agent token's iss (to force invalid_upstream_token) */
   expectedIntermediary?: string
 
@@ -193,7 +195,8 @@ export class FakePS {
     if (sig.keyType !== 'jwt' || !sig.jwt) return problem(401, 'invalid_agent_token', 'Signature-Key must be sig=jwt')
     const agentJwt = sig.jwt.raw
     const header = decodeProtectedHeader(agentJwt)
-    if (header.typ !== 'aa-agent+jwt' || header.alg !== 'Ed25519' || typeof header.kid !== 'string') return problem(401, 'invalid_agent_token', `header typ=${String(header.typ)} alg=${String(header.alg)} kid=${String(header.kid)}`)
+    // Hellō accepts an agent token signed with Ed25519 or ML-DSA-65.
+    if (header.typ !== 'aa-agent+jwt' || (header.alg !== 'Ed25519' && header.alg !== 'ML-DSA-65') || typeof header.kid !== 'string') return problem(401, 'invalid_agent_token', `header typ=${String(header.typ)} alg=${String(header.alg)} kid=${String(header.kid)}`)
     const agent = decodeJwt(agentJwt) as Record<string, unknown>
     if (typeof agent.iss !== 'string' || agent.dwk !== 'aauth-agent.json' || typeof agent.sub !== 'string' || !/^aauth:[A-Za-z0-9\-_+.]+@[^@\s]+$/.test(agent.sub)) {
       return problem(401, 'invalid_agent_token', 'iss, dwk aauth-agent.json, and sub aauth:local@domain are required')
@@ -209,13 +212,14 @@ export class FakePS {
     const jwks = (await (await SELF.fetch(jwks_uri)).json()) as { keys: Array<JsonWebKey & { kid?: string; alg?: string }> }
     const key = jwks.keys.find((k) => k.kid === header.kid)
     if (!key) return problem(401, 'invalid_agent_token', `kid ${header.kid} not at ${jwks_uri}`)
-    const { alg: _a, kid: _k, key_ops: _o, ...importable } = key
+    if (key.alg !== header.alg) return problem(401, 'invalid_agent_token', `kid ${header.kid} is ${String(key.alg)}, the token says ${header.alg}`)
     try {
-      await jwtVerify(agentJwt, await importJWK(importable as never, 'Ed25519'), { issuer: agent.iss })
+      await jwtVerify(agentJwt, await importPublic(key, header.alg), { issuer: agent.iss })
     } catch (err) {
       return problem(401, 'invalid_agent_token', `signature: ${String(err)}`)
     }
     this.lastAgentToken = agentJwt
+    this.lastAgentCnf = cnf
 
     const text = new TextDecoder().decode(body ?? new Uint8Array())
     let params: Record<string, unknown>
@@ -507,6 +511,8 @@ export interface CallOptions {
 export class Agent {
   key!: TestKey
   lastAuthToken?: string
+  /** how a signed request reaches the Worker under test: SELF, or the Worker called with another env */
+  fetcher: (url: string, init: RequestInit) => Promise<Response> = (url, init) => SELF.fetch(url, init)
 
   /** `alg` and `modulusLength` are the agent's signing (cnf) key. */
   constructor(readonly ps: FakePS, readonly person: Person, readonly resource = RESOURCE, readonly alg: TestAlg = 'Ed25519', readonly modulusLength = 2048) {}
@@ -537,7 +543,7 @@ export class Agent {
       signingKey: this.key.privateJwk,
       signatureKey: { type: 'jwt', jwt },
     })
-    return SELF.fetch(url, { method, headers: signedHeaders as HeadersInit, ...(body !== undefined ? { body: body as BodyInit } : {}) })
+    return this.fetcher(url, { method, headers: signedHeaders as HeadersInit, ...(body !== undefined ? { body: body as BodyInit } : {}) })
   }
 
   /** One call with the requirement loop: person token → (auth-token challenge → exchange → retry). */

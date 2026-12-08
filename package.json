@@ -9,6 +9,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "generate-key": "node scripts/generate-key.mjs",
+    "generate-ml-dsa-key": "node --no-warnings scripts/generate-ml-dsa-key.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

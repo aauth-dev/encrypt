@@ -6,7 +6,7 @@ import { cors } from 'hono/cors'
 import { cachedDocument } from './cached-document'
 import { agentDocument } from './agent-identity'
 import { ACCEPT_SIGNATURE_ALGS, requireIdentity } from './auth'
-import { getPublicJWK } from './crypto'
+import { publishedKeys } from './crypto'
 import { emit } from './events'
 import { openapi } from './openapi'
 import { sendMessage } from './send'
@@ -46,7 +46,7 @@ app.get('/.well-known/aauth-resource.json', (c) => {
 // encrypt is an agent toward the messaging service (D26). A PS verifies the
 // agent token against jwks_uri.
 app.get('/.well-known/aauth-agent.json', (c) => c.json(agentDocument(c.env.ORIGIN)))
-app.get('/.well-known/jwks.json', async (c) => c.json({ keys: [await getPublicJWK(c.env.SIGNING_KEY)] }))
+app.get('/.well-known/jwks.json', async (c) => c.json({ keys: await publishedKeys(c.env) }))
 app.get('/openapi.json', (c) => cachedDocument(c, openapi(c.env)))
 app.get('/health', (c) => c.json({ status: 'ok', service: c.env.SERVICE }))
 

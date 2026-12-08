@@ -58,16 +58,17 @@ describe('public surface', () => {
       expect(doc.accept_signature_algs).toEqual(['ML-DSA-65', 'RS256', 'Ed25519', 'ES256'])
     }
   })
-  it('serves aauth-agent.json and an agent token Hellō would accept, cnf = AGENT_KEY', async () => {
+  it('serves aauth-agent.json and an agent token Hellō would accept, signed with SIGNING_KEY_ML_DSA_65, cnf = AGENT_KEY', async () => {
     const doc = (await (await SELF.fetch(`${RESOURCE}/.well-known/aauth-agent.json`)).json()) as Record<string, unknown>
     expect(doc).toEqual({ issuer: RESOURCE, name: 'encrypt.aauth.dev', jwks_uri: `${RESOURCE}/.well-known/jwks.json`, accept_signature_algs: ['ML-DSA-65', 'RS256', 'Ed25519', 'ES256'] })
     resetAgentTokenCache()
     const jwt = await agentToken(env)
     const header = decodeProtectedHeader(jwt)
-    expect(header).toMatchObject({ alg: 'Ed25519', typ: 'aa-agent+jwt' })
+    expect(header).toMatchObject({ alg: 'ML-DSA-65', typ: 'aa-agent+jwt' })
     const jwks = (await (await SELF.fetch(`${RESOURCE}/.well-known/jwks.json`)).json()) as { keys: Array<JsonWebKey & { kid: string; alg: string }> }
-    const { alg: _a, kid: _k, key_ops: _o, ...key } = jwks.keys.find((k) => k.kid === header.kid)!
-    const { payload } = await jwtVerify(jwt, await importJWK(key as never, 'Ed25519'), { issuer: RESOURCE })
+    const { kid: _k, ...key } = jwks.keys.find((k) => k.kid === header.kid)!
+    expect(key).toMatchObject({ kty: 'AKP', alg: 'ML-DSA-65' })
+    const { payload } = await jwtVerify(jwt, await importJWK(key as never, 'ML-DSA-65'), { issuer: RESOURCE })
     expect(payload.sub).toBe(agentSub(RESOURCE))
     expect(payload.sub).toBe('aauth:send@encrypt.aauth.dev')
     expect(payload.dwk).toBe('aauth-agent.json')
