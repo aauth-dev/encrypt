@@ -36,16 +36,18 @@ export interface TestKey {
 }
 
 /**
- * The algorithms the fakes sign with. AAuth requires RS256 and ML-DSA-65:
- * ML-DSA-65 (RFC 9964, kty AKP) for server keys, RS256 with a 2048-bit key
- * for the agent's cnf key. Ed25519 is what the deployed servers sign with
- * today.
+ * The algorithms the fakes sign with. Every AAuth verifier accepts RS256,
+ * ML-DSA-44, ML-DSA-65 and ML-DSA-87: ML-DSA-65 (RFC 9964, kty AKP) for
+ * server keys, RS256 with a 2048-bit key for the agent's cnf key. Ed25519 is
+ * what the deployed servers sign with today.
  */
-export type TestAlg = 'Ed25519' | 'ML-DSA-65' | 'RS256'
+export type TestAlg = 'Ed25519' | 'ML-DSA-44' | 'ML-DSA-65' | 'ML-DSA-87' | 'RS256'
 
 const GENERATE: Record<TestAlg, (modulusLength: number) => AlgorithmIdentifier | RsaHashedKeyGenParams> = {
   Ed25519: () => ({ name: 'Ed25519' }),
+  'ML-DSA-44': () => ({ name: 'ML-DSA-44' }),
   'ML-DSA-65': () => ({ name: 'ML-DSA-65' }),
+  'ML-DSA-87': () => ({ name: 'ML-DSA-87' }),
   RS256: (modulusLength) => ({ name: 'RSASSA-PKCS1-v1_5', modulusLength, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }),
 }
 /** dropped from the public JWK: the private members of OKP, RSA and AKP keys, and the export flags */

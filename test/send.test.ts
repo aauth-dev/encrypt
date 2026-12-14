@@ -55,12 +55,12 @@ describe('public surface', () => {
     // ML-DSA-65 only when the list names it. One list per server.
     for (const dwk of ['aauth-resource.json', 'aauth-agent.json']) {
       const doc = (await (await SELF.fetch(`${RESOURCE}/.well-known/${dwk}`)).json()) as { accept_signature_algs?: string[] }
-      expect(doc.accept_signature_algs).toEqual(['ML-DSA-65', 'RS256', 'Ed25519', 'ES256'])
+      expect(doc.accept_signature_algs).toEqual(['ML-DSA-65', 'ML-DSA-44', 'ML-DSA-87', 'RS256', 'Ed25519', 'ES256'])
     }
   })
   it('serves aauth-agent.json and an agent token Hellō would accept, signed with SIGNING_KEY_ML_DSA_65, cnf = AGENT_KEY', async () => {
     const doc = (await (await SELF.fetch(`${RESOURCE}/.well-known/aauth-agent.json`)).json()) as Record<string, unknown>
-    expect(doc).toEqual({ issuer: RESOURCE, name: 'encrypt.aauth.dev', jwks_uri: `${RESOURCE}/.well-known/jwks.json`, accept_signature_algs: ['ML-DSA-65', 'RS256', 'Ed25519', 'ES256'] })
+    expect(doc).toEqual({ issuer: RESOURCE, name: 'encrypt.aauth.dev', jwks_uri: `${RESOURCE}/.well-known/jwks.json`, accept_signature_algs: ['ML-DSA-65', 'ML-DSA-44', 'ML-DSA-87', 'RS256', 'Ed25519', 'ES256'] })
     resetAgentTokenCache()
     const jwt = await agentToken(env)
     const header = decodeProtectedHeader(jwt)
