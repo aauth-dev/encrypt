@@ -19,7 +19,7 @@ export default defineConfig(async () => ({
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       // DEFAULT_RESOURCE is the fake messaging service, not a production host: the default comes from config.
-      miniflare: { bindings: { SIGNING_KEY: TEST_SIGNING_KEY, SIGNING_KEY_ML_DSA_65: await testMlDsaKey(), AGENT_KEY: TEST_AGENT_KEY, DEFAULT_RESOURCE: 'https://secret.fake.test', REVOCATION_ISSUERS: 'https://ps.fake.test' } },
+      miniflare: { bindings: { SIGNING_KEY: TEST_SIGNING_KEY, SIGNING_KEY_ML_DSA_65: await testMlDsaKey(), AGENT_KEY: TEST_AGENT_KEY, DEFAULT_RESOURCE: 'https://secret.fake.test', REVOCATION_ISSUERS: 'https://ps.fake.test,https://ps-ml-dsa-44.fake.test,https://ps-ml-dsa-87.fake.test' } },
     }),
   ],
   test: { include: ['test/**/*.test.ts'] },

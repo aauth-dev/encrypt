@@ -25,7 +25,7 @@ import type { HonoEnv } from './types'
 // A person server reads the list to choose how it signs the tokens it issues
 // for this service and its own requests to it: the Hellō Wallet signs with
 // ML-DSA-65 only for a recipient that lists it, and with Ed25519 otherwise.
-export const ACCEPT_SIGNATURE_ALGS = ['ML-DSA-65', 'RS256', 'Ed25519', 'ES256']
+export const ACCEPT_SIGNATURE_ALGS = ['ML-DSA-65', 'ML-DSA-44', 'ML-DSA-87', 'RS256', 'Ed25519', 'ES256']
 
 // {resource, to, text ≤ 64 KB, from?, idempotency_key?} as JSON: 64 KB of text is at most 4× that as escaped JSON.
 const MAX_BODY = 300_000
