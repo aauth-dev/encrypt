@@ -4,7 +4,7 @@ export interface Env {
   DEFAULT_RESOURCE: string // the messaging service sendMessage delivers to when the caller names none (Q7)
   SIGNING_KEY: string // Ed25519 private JWK (JSON), secret: signs the agent token
   SIGNING_KEY_ML_DSA_65?: string // ML-DSA-65 private JWK (JSON, kty AKP, RFC 9964), secret: when set, signs the agent token instead of SIGNING_KEY
-  AGENT_KEY: string // Ed25519 private JWK (JSON), secret: signs requests made as an intermediary
+  AGENT_KEY: string // RS256 (2048-bit) private JWK (JSON), secret: signs requests made as an intermediary; its public half is cnf
   REVOCATION: KVNamespace // the revocation list (revocation.ts)
   REVOCATION_ISSUERS?: string // comma-separated servers whose revocations are honoured; unset = revocation.ts DEFAULT_REVOCATION_ISSUERS
   ASSETS?: Fetcher

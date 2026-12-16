@@ -38,7 +38,7 @@
   //   SIGNING_KEY_ML_DSA_65 — optional ML-DSA-65 private JWK, kty AKP (npm run
   //                 generate-ml-dsa-key); when set it signs the agent token
   //                 instead of SIGNING_KEY, and both are published
-  //   AGENT_KEY   — Ed25519 private JWK (npm run generate-key); signs the
-  //                 requests this service makes as an intermediary; cnf.jwk in
-  //                 the agent token and in the chained person token
+  //   AGENT_KEY   — RS256 private JWK, 2048-bit modulus (scripts/generate-agent-key.mjs);
+  //                 signs the requests this service makes as an intermediary;
+  //                 cnf.jwk in the agent token and in the chained person token
 }

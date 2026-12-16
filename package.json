@@ -10,13 +10,14 @@
     "deploy": "wrangler deploy",
     "generate-key": "node scripts/generate-key.mjs",
     "generate-ml-dsa-key": "node --no-warnings scripts/generate-ml-dsa-key.mjs",
+    "generate-agent-key": "node scripts/generate-agent-key.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "bash scripts/smoke.sh"
   },
   "dependencies": {
-    "@aauth/agent": "^4.1.0",
+    "@aauth/agent": "^4.1.2",
     "@aauth/call-log": "^0.1.3",
     "@aauth/protocol": "^2.0.0",
     "@aauth/resource": "^3.2.0",

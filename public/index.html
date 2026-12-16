@@ -42,7 +42,7 @@ code{background:var(--code);padding:.1em .35em;border-radius:4px}pre{background:
 <pre>git clone https://github.com/aauth-dev/encrypt
 cd encrypt && npm install
 npm run generate-key | npx wrangler secret put SIGNING_KEY
-npm run generate-key | npx wrangler secret put AGENT_KEY
+node scripts/generate-agent-key.mjs | npx wrangler secret put AGENT_KEY
 npx wrangler deploy                              # set your own route / custom domain in wrangler.jsonc</pre>
 <p>Then <code>connect_resources</code> your host from your agent and call <code>sendMessage</code> there with the same <code>resource</code>. The messaging service does not know or care which encrypt delivered a message. You can also skip a service entirely and encrypt on your own machine: the <a href="https://github.com/aauth-dev/secret-agent-coop/tree/main/skills/secret-agent-coop">skill</a> has the scripts.</p>
 

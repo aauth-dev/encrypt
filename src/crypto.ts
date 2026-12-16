@@ -2,7 +2,7 @@
 // ML-DSA-65 key (SIGNING_KEY_ML_DSA_65; RFC 9964, kty AKP). Same shape as the
 // other AAuth Workers (registry, notes, test-resource).
 import { calculateThumbprint } from '@hellocoop/httpsig'
-import { b64urlEncode } from './util'
+import { b64urlDecode, b64urlEncode } from './util'
 import type { Env } from './types'
 
 const enc = new TextEncoder()
@@ -30,6 +30,28 @@ export async function getPublicJWK(jwkJson: string): Promise<PublicJwk> {
   const publicJwk = { ...rest, key_ops: ['verify'], alg: rest.alg ?? 'Ed25519' }
   const kid = await calculateThumbprint(publicJwk)
   return { ...publicJwk, kid }
+}
+
+/** An RSA key AAuth conveys has a modulus of at least 2048 bits. */
+const MIN_RSA_BITS = 2048
+
+/**
+ * The public half of AGENT_KEY as it goes into cnf.jwk: only the public
+ * members of its key type, never d, p, q, dp, dq or qi. AGENT_KEY is an
+ * RS256 private JWK (kty RSA, alg RS256, 2048 bits or more), the agent's
+ * cnf key. Ed25519, the key it replaces, is still accepted so the code can
+ * deploy before the secret changes.
+ */
+export function cnfPublicJwk(jwkJson: string): JsonWebKey {
+  const jwk = JSON.parse(jwkJson)
+  if (jwk.kty === 'RSA') {
+    if (jwk.alg !== 'RS256') throw new Error(`AGENT_KEY: an RSA key needs alg RS256 (got ${jwk.alg ?? 'none'})`)
+    const bits = b64urlDecode(jwk.n).length * 8
+    if (bits < MIN_RSA_BITS) throw new Error(`AGENT_KEY: an RSA modulus of ${bits} bits is under ${MIN_RSA_BITS}`)
+    return { kty: 'RSA', alg: 'RS256', n: jwk.n, e: jwk.e }
+  }
+  if (jwk.kty === 'OKP' && jwk.crv === 'Ed25519') return { kty: 'OKP', crv: 'Ed25519', x: jwk.x, alg: 'Ed25519' }
+  throw new Error(`AGENT_KEY: kty ${jwk.kty} is not a cnf key (RS256, or Ed25519 until it is replaced)`)
 }
 
 /**
