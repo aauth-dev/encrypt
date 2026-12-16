@@ -74,7 +74,8 @@ describe('public surface', () => {
     expect(payload.dwk).toBe('aauth-agent.json')
     // Required by Hellō since Wallet 2026.9.24 (#4302): 401 without one.
     expect(payload.jti).toEqual(expect.stringMatching(/^[0-9a-f-]{36}$/))
-    expect((payload.cnf as { jwk: JsonWebKey }).jwk.x).toBe((JSON.parse(env.AGENT_KEY) as JsonWebKey).x)
+    const agentKey = JSON.parse(env.AGENT_KEY) as JsonWebKey
+    expect((payload.cnf as { jwk: JsonWebKey }).jwk).toEqual({ kty: 'RSA', alg: 'RS256', n: agentKey.n, e: agentKey.e })
   })
   it('OpenAPI has sendMessage: from, to, text required; resource optional, its default from DEFAULT_RESOURCE (Q6, Q7)', async () => {
     const spec = (await (await SELF.fetch(`${RESOURCE}/openapi.json`)).json()) as { paths: Record<string, Record<string, { operationId: string; requestBody: { content: Record<string, { schema: { required: string[]; properties: Record<string, { description: string }> } }> } }>> }

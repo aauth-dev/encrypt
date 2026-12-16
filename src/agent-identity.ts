@@ -16,10 +16,11 @@
 //               person servers verify ML-DSA-65.
 //   AGENT_KEY   signs the HTTP requests. Its public half is cnf.jwk in the
 //               agent token and, after the chain, in the person token the PS
-//               issues to encrypt for the messaging service. It stays Ed25519
-//               for now: as cnf, an ML-DSA-65 key makes about 12.9 KB of
-//               signature headers per request, and AAuth keeps cnf keys off
-//               ML-DSA-65 until infrastructure takes that.
+//               issues to encrypt for the messaging service. It is RS256 with
+//               a 2048-bit modulus: the agent's cnf key is RS256 or ML-DSA-65,
+//               and as cnf an ML-DSA-65 key makes about 12.9 KB of signature
+//               headers per request. Ed25519, the key it replaces, is still
+//               accepted until the secret is swapped (cnfPublicJwk).
 //
 // Hellō verifies (Wallet svr/src/aauth/verify.js): iss, sub, cnf.jwk,
 // dwk: 'aauth-agent.json', iat, exp; header typ 'aa-agent+jwt', alg
@@ -28,7 +29,7 @@
 // aud must equal this token's iss, so iss is exactly ORIGIN.
 import type { GetKeyMaterial } from '@aauth/agent'
 import { ACCEPT_SIGNATURE_ALGS } from './auth'
-import { agentTokenSigningKey, getPublicJWK, importSigningKey, signJWT } from './crypto'
+import { agentTokenSigningKey, cnfPublicJwk, getPublicJWK, importSigningKey, signJWT } from './crypto'
 import type { Env } from './types'
 
 const LIFETIME_S = 3600
@@ -49,8 +50,7 @@ export function agentSub(origin: string): string {
 
 /** The public half of AGENT_KEY as it goes into cnf.jwk. */
 export async function agentPublicJwk(env: Env): Promise<JsonWebKey> {
-  const { kid: _kid, key_ops: _ops, ...jwk } = await getPublicJWK(env.AGENT_KEY)
-  return jwk
+  return cnfPublicJwk(env.AGENT_KEY)
 }
 
 /**
@@ -61,13 +61,12 @@ export async function agentPublicJwk(env: Env): Promise<JsonWebKey> {
 export async function agentToken(env: Env): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
   const signingKey = agentTokenSigningKey(env)
-  const cacheKey = `${env.ORIGIN} ${env.SIGNING_KEY_ML_DSA_65 ? 'ML-DSA-65' : 'Ed25519'}`
+  // The cnf key is in the cache key too: a token is never presented with a
+  // request signed by a key other than its cnf.
+  const cnf = cnfPublicJwk(env.AGENT_KEY)
+  const cacheKey = `${env.ORIGIN} ${env.SIGNING_KEY_ML_DSA_65 ? 'ML-DSA-65' : 'Ed25519'} ${JSON.stringify(cnf)}`
   if (cached && cachedFor === cacheKey && cached.exp - REFRESH_BEFORE_S > now) return cached.jwt
-  const [privateKey, signingPub, cnf] = await Promise.all([
-    importSigningKey(signingKey),
-    getPublicJWK(signingKey),
-    agentPublicJwk(env),
-  ])
+  const [privateKey, signingPub] = await Promise.all([importSigningKey(signingKey), getPublicJWK(signingKey)])
   const exp = now + LIFETIME_S
   const jwt = await signJWT(
     { alg: signingPub.alg, typ: 'aa-agent+jwt', kid: signingPub.kid },

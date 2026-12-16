@@ -47,12 +47,14 @@ chain to a fake at a made-up host.
 - `openapi.json` and `/.well-known/aauth-resource.json` are served with
   `Cache-Control: public, max-age=300` and an `ETag`.
 
-Two keys, both Ed25519 private JWKs: `SIGNING_KEY` signs the agent token (published at
-`/.well-known/jwks.json`); `AGENT_KEY` signs the requests this service makes and is `cnf` in the
-agent token and in the chained person token. With a third, `SIGNING_KEY_ML_DSA_65` (an ML-DSA-65
-private JWK, RFC 9964 `kty: "AKP"`), the agent token is signed with ML-DSA-65 and both keys are
-published at `/.well-known/jwks.json`. The Person Server that verifies the agent token has to accept
-ML-DSA-65 (the Hellō person servers do). `AGENT_KEY` stays Ed25519. `src/agent-identity.ts` and `test/fake-ps/` are copies
+Two keys: `SIGNING_KEY` (an Ed25519 private JWK) signs the agent token (published at
+`/.well-known/jwks.json`); `AGENT_KEY` (an RS256 private JWK with a 2048-bit modulus) signs the
+requests this service makes and is `cnf` in the agent token and in the chained person token. Only
+`kty`, `alg`, `n` and `e` go into `cnf`. An Ed25519 `AGENT_KEY` still works until it is replaced.
+With a third, `SIGNING_KEY_ML_DSA_65` (an ML-DSA-65 private JWK, RFC 9964 `kty: "AKP"`), the agent
+token is signed with ML-DSA-65 and both keys are published at `/.well-known/jwks.json`. The Person
+Server that verifies the agent token has to accept ML-DSA-65 (the Hellō person servers do).
+`src/agent-identity.ts` and `test/fake-ps/` are copies
 of secret-agent-coop's; a shared `@aauth/intermediary` package is a later increment.
 
 ## Use it from an agent
@@ -68,7 +70,7 @@ and `readMessage {id}` at their read service (default decrypt.aauth.dev). The fu
 ```
 npm install
 npm run generate-key | npx wrangler secret put SIGNING_KEY
-npm run generate-key | npx wrangler secret put AGENT_KEY
+node scripts/generate-agent-key.mjs | npx wrangler secret put AGENT_KEY
 npm run --silent generate-ml-dsa-key | npx wrangler secret put SIGNING_KEY_ML_DSA_65   # optional, Node 24.7+
 npx wrangler kv namespace create my-encrypt-revocation   # its id is the REVOCATION binding in wrangler.jsonc
 npx wrangler deploy                              # set your own route / custom domain in wrangler.jsonc
